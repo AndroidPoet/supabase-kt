@@ -157,6 +157,9 @@ interface RealtimeChannel {
     fun scheduleRejoin()
 
     @SupabaseInternal
+    suspend fun rejoin()
+
+    @SupabaseInternal
     fun teardown()
 
     /**

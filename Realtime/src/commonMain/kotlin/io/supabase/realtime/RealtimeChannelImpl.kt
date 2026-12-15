@@ -74,7 +74,7 @@ internal class RealtimeChannelImpl(
     private val userPresenceEnabled = presenceJoinConfig.enabled
 
     internal val joinAttempt = AtomicInt(0)
-    internal val joinRequested = AtomicBoolean(false)
+    private val subscribedBefore = AtomicBoolean(false)
     private val joinRef = AtomicReference<String?>(null)
     private val rejoinJob = AtomicReference<Job?>(null)
 
@@ -89,7 +89,7 @@ internal class RealtimeChannelImpl(
     }
 
     override suspend fun subscribe(blockUntilSubscribed: Boolean) {
-        joinRequested.store(true)
+        subscribedBefore.store(true)
         cancelRejoin()
         join(blockUntilSubscribed)
     }
@@ -220,6 +220,10 @@ internal class RealtimeChannelImpl(
         throw RestException(errorMessage, null, response)
     }
 
+    override suspend fun rejoin() {
+        if(subscribedBefore.load()) subscribe()
+    }
+
     override fun scheduleRejoin() {
         logger.d { "Rejoining channel $topic in ${realtime.config.rejoinDelay}" }
         val job = realtimeImpl.scope.launch(start = CoroutineStart.LAZY) {
@@ -235,7 +239,6 @@ internal class RealtimeChannelImpl(
     }
 
     override suspend fun unsubscribe() {
-        joinRequested.store(false)
         updateStatus(RealtimeChannel.Status.UNSUBSCRIBING)
         logger.d { "Unsubscribing from channel $topic" }
         val websocket = realtime.websocket
